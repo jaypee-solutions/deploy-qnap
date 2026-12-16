@@ -3,7 +3,20 @@ type: Runbook
 title: QuObjects HTTPS and certificate provenance
 description: Live QTS and QuObjects certificate behavior, DNS, and prerequisites for verifiable S3 TLS.
 tags: [qnap, quobjects, tls, dns, recovery]
-timestamp: 2026-10-12T00:00:00Z
+timestamp: "2026-10-12T00:00:00Z"
+sources:
+  - id: certificate-policy
+    resource: https://github.com/jaypee-solutions/deploy-qnap/blob/5ccacd0a11460b4df869662018da0d78c1913c1d/docs/adr/0001-quobjects-https-certificate-management.md
+    title: "ADR 0001: QTS certificate management"
+  - id: proxy
+    resource: https://github.com/jaypee-solutions/deploy-qnap/blob/5ccacd0a11460b4df869662018da0d78c1913c1d/docs/adr/0002-quobjects-dns01-tls-proxy.md
+    title: "ADR 0002: DNS-01 TLS proxy"
+  - id: replace-certificate
+    resource: https://docs.qnap.com/operating-system/qts/5.2.x/en-us/replacing-the-server-certificate-8E7C1926.html
+    title: "QTS 5.2: replacing the server certificate"
+  - id: download-certificate
+    resource: https://docs.qnap.com/operating-system/qts/5.2.x/en-us/downloading-the-server-certificate-B2D3298C.html
+    title: "QTS 5.2: downloading the server certificate"
 ---
 
 # Observed deployment (2026-10-12)
@@ -22,7 +35,7 @@ concatenates the QTS stunnel PEM and optional CA PEM into this **separate**
 Swift file during service startup. The observed Swift file has mode `666` and
 contains a private key. Changes to QTS's certificate cannot be assumed to
 refresh the already-running QuObjects service, and restarts may reintroduce
-insecure key permissions.
+insecure key permissions.[^certificate-policy]
 
 At inspection, both HTTPS ports presented a self-signed `CN=QNAP NAS` leaf
 without a DNS SAN; issuer is the same self-signed QNAP NAS. The leaf expires
@@ -35,7 +48,7 @@ as a direct S3 backup endpoint.
 
 QTS certificate replacement is NAS-wide for HTTPS administration and apps
 routed through its proxy on port 443. QuObjects port 8010 reads a separate
-copy at service startup. QTS 5.2 documents interactive PEM import but no
+copy at service startup. QTS 5.2 documents interactive PEM import[^replace-certificate][^download-certificate] but no
 supported unattended DNS-01/import/renewal method was verified; see
 `docs/adr/0001-quobjects-https-certificate-management.md`. Do not automate
 private firmware files or QuObjects' key-bearing mode-666 PEM.
@@ -50,7 +63,7 @@ self-signed leaf (SHA-256 fingerprint starts `5D:39:98:B8`). No hostname
 verification is possible for the SAN-less backend certificate; a Caddy-only
 probe using a trust pool returned HTTP 502 with a legacy-CN verification
 error. A local hardened HAProxy smoke request returned HTTP 200 with the
-approved leaf and HTTP 503 with an unrelated trust anchor.
+approved leaf and HTTP 503 with an unrelated trust anchor.[^proxy]
 
 The first NAS build restarted Caddy before it could bind a port: the upstream
 Caddy image carries a low-port file capability, which conflicts with
@@ -86,7 +99,7 @@ fails. The original admin recovery path at `http://192.168.178.60:8080/`
 responded with 200 and admin SSH worked, but a GUI login was not rehearsed.
 No Kubernetes backup client belongs in this repository.
 
-# Citations
-
-[1] [QTS 5.2: replacing the server certificate](https://docs.qnap.com/operating-system/qts/5.2.x/en-us/replacing-the-server-certificate-8E7C1926.html)
-[2] [QTS 5.2: downloading the server certificate](https://docs.qnap.com/operating-system/qts/5.2.x/en-us/downloading-the-server-certificate-B2D3298C.html)
+[^certificate-policy]: [ADR 0001: QTS certificate management](https://github.com/jaypee-solutions/deploy-qnap/blob/5ccacd0a11460b4df869662018da0d78c1913c1d/docs/adr/0001-quobjects-https-certificate-management.md)
+[^proxy]: [ADR 0002: DNS-01 TLS proxy](https://github.com/jaypee-solutions/deploy-qnap/blob/5ccacd0a11460b4df869662018da0d78c1913c1d/docs/adr/0002-quobjects-dns01-tls-proxy.md)
+[^replace-certificate]: [QTS 5.2: replacing the server certificate](https://docs.qnap.com/operating-system/qts/5.2.x/en-us/replacing-the-server-certificate-8E7C1926.html)
+[^download-certificate]: Related export procedure: [QTS 5.2: downloading the server certificate](https://docs.qnap.com/operating-system/qts/5.2.x/en-us/downloading-the-server-certificate-B2D3298C.html)
